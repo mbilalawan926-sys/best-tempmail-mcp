@@ -149,8 +149,11 @@ function buildServer(): McpServer {
     {
       title: "Wait for an email to arrive",
       description:
-        "Wait for the next email to arrive at an inbox, up to 55 seconds. " +
-        "Use this straight after triggering a signup or password reset. " +
+        "Wait for an email at an inbox, up to 55 seconds. Mail that already " +
+        "arrived counts, so call this straight after triggering a signup or " +
+        "password reset even if the email may already be there. Pass `since` " +
+        "(a message id you already handled) to wait for a newer one, and " +
+        "`from` or `subject` to ignore unrelated mail. " +
         "Returns the message summary, or reports that nothing arrived. " +
         "Nothing arriving is not an error: the mail may simply be slow, and " +
         "calling this again continues waiting.",
@@ -163,14 +166,20 @@ function buildServer(): McpServer {
           .max(55)
           .optional()
           .describe("Seconds to wait. Defaults to 30, maximum 55."),
+        since: z
+          .string()
+          .optional()
+          .describe("A message id already handled; it is skipped."),
+        from: z.string().optional().describe("Only mail whose sender contains this text."),
+        subject: z.string().optional().describe("Only mail whose subject contains this text."),
       }),
     },
-    async ({ address, timeout }) =>
+    async ({ address, timeout, since, from, subject }) =>
       guard(async () => {
-        const message = await client.waitForMessage(address, { timeout: timeout ?? 30 });
+        const message = await client.waitForMessage(address, { timeout: timeout ?? 30, since, from, subject });
         if (!message) {
           return text(
-            `No new mail arrived at ${address} within ${timeout ?? 30} seconds. ` +
+            `No matching mail arrived at ${address} within ${timeout ?? 30} seconds. ` +
               "Call wait_for_email again to keep waiting."
           );
         }
